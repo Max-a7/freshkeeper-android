@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="20dp">
+
+        <EditText
+            android:id="@+id/et_food_name"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="食品名称，例如：牛奶"
+            android:inputType="text"
+            android:maxLength="50"
+            android:maxLines="1" />
+
+        <EditText
+            android:id="@+id/et_food_quantity"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="剩余数量，例如：2 或 0.5"
+            android:inputType="numberDecimal"
+            android:maxLength="12"
+            android:maxLines="1"
+            android:layout_marginTop="10dp" />
+
+        <EditText
+            android:id="@+id/et_food_unit"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="单位，例如：盒、个、kg"
+            android:inputType="text"
+            android:maxLength="10"
+            android:maxLines="1"
+            android:layout_marginTop="10dp" />
+
+        <EditText
+            android:id="@+id/et_food_storage"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="存放位置，例如：冷藏、冷冻、常温"
+            android:inputType="text"
+            android:maxLength="30"
+            android:maxLines="1"
+            android:layout_marginTop="10dp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="到期日期"
+            android:textSize="14sp"
+            android:layout_marginTop="16dp"
+            android:layout_marginBottom="4dp" />
+
+        <EditText
+            android:id="@+id/et_food_expiry"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="点击选择到期日期"
+            android:focusable="false"
+            android:clickable="true"
+            android:inputType="none"
+            android:contentDescription="选择食品到期日期" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="第一版以包装标注的到期日期为准；开封后的保存期限请另行注意。"
+            android:textSize="12sp"
+            android:textColor="#777777"
+            android:layout_marginTop="12dp" />
+
+    </LinearLayout>
+
+</ScrollView>
