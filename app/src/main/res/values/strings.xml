@@ -1,12 +1,19 @@
 <resources>
-    <string name="app_name">test2</string>
+    <string name="app_name">CourseDesign</string>
+    <string name="inventory_summary">共 %1$d 项 · 临期 %2$d 项 · 已过期 %3$d 项\n当前显示 %4$d 项</string>
 
-    <string-array name="cities">
-        <item>--请选择--</item>
-        <item>北京</item>
-        <item>上海</item>
-        <item>成都</item>
-        <item>南京</item>
-        <item>香港</item>
+    <string-array name="storage_filter_options">
+        <item>全部位置</item>
+        <item>冷藏</item>
+        <item>冷冻</item>
+        <item>常温</item>
+        <item>其他位置</item>
+    </string-array>
+
+    <string-array name="status_filter_options">
+        <item>全部状态</item>
+        <item>正常</item>
+        <item>临期</item>
+        <item>已过期</item>
     </string-array>
 </resources>

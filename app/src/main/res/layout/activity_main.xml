@@ -22,18 +22,77 @@
         android:text="管理库存，优先使用临期食品"
         android:textSize="14sp"
         android:textColor="#66736A"
-        android:layout_marginBottom="16dp" />
+        android:layout_marginBottom="12dp" />
 
     <TextView
         android:id="@+id/tv_summary"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="共 0 项 · 临期 0 项 · 已过期 0 项"
+        android:text="正在读取库存"
         android:textSize="15sp"
         android:textColor="#244B35"
         android:padding="12dp"
         android:background="#E4EFE3"
-        android:layout_marginBottom="12dp" />
+        android:layout_marginBottom="10dp" />
+
+    <EditText
+        android:id="@+id/et_search"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:hint="搜索食品名称"
+        android:inputType="text"
+        android:singleLine="true"
+        android:maxLength="50"
+        android:layout_marginBottom="6dp" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:layout_marginBottom="10dp">
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="存放位置"
+                android:textSize="12sp"
+                android:textColor="#66736A" />
+
+            <Spinner
+                android:id="@+id/spinner_storage"
+                android:layout_width="match_parent"
+                android:layout_height="48dp" />
+
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical"
+            android:layout_marginStart="12dp">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="到期状态"
+                android:textSize="12sp"
+                android:textColor="#66736A" />
+
+            <Spinner
+                android:id="@+id/spinner_status"
+                android:layout_width="match_parent"
+                android:layout_height="48dp" />
+
+        </LinearLayout>
+
+    </LinearLayout>
 
     <FrameLayout
         android:layout_width="match_parent"
@@ -52,7 +111,7 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:gravity="center"
-            android:text="库存还是空的\n点击下方按钮添加第一项食品"
+            android:text="暂无食品"
             android:textSize="16sp"
             android:textColor="#7B877E"
             android:visibility="gone" />
@@ -62,7 +121,7 @@
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="提示：长按食品可删除记录"
+        android:text="提示：点击食品可编辑或删除"
         android:textSize="12sp"
         android:textColor="#7B877E"
         android:layout_marginTop="8dp"
