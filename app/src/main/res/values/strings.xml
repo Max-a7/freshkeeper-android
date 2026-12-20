@@ -1,0 +1,12 @@
+<resources>
+    <string name="app_name">test2</string>
+
+    <string-array name="cities">
+        <item>--请选择--</item>
+        <item>北京</item>
+        <item>上海</item>
+        <item>成都</item>
+        <item>南京</item>
+        <item>香港</item>
+    </string-array>
+</resources>
