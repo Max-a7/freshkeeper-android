@@ -97,6 +97,17 @@
         android:maxLength="50"
         android:layout_marginBottom="4dp" />
 
+    <Button
+        android:id="@+id/btn_reset_filters"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="end"
+        android:minHeight="48dp"
+        android:text="重置筛选"
+        android:textSize="13sp"
+        android:textColor="#244B35"
+        android:backgroundTint="#E4EFE3" />
+
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
