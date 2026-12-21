@@ -115,4 +115,28 @@ public class FoodDbHelper extends SQLiteOpenHelper {
                 new String[]{String.valueOf(foodId)}
         );
     }
+    public int updateFood(long foodId,
+                          String name,
+                          double quantity,
+                          String unit,
+                          String storage,
+                          String expiryDate) {
+
+        SQLiteDatabase db = getWritableDatabase();
+
+        ContentValues values = new ContentValues();
+
+        values.put("name", name);
+        values.put("quantity", quantity);
+        values.put("unit", unit);
+        values.put("storage", storage);
+        values.put("expiry_date", expiryDate);
+
+        return db.update(
+                TABLE_FOOD,
+                values,
+                "_id = ?",
+                new String[]{String.valueOf(foodId)}
+        );
+    }
 }
