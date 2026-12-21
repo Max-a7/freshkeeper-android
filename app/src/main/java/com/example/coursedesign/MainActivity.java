@@ -33,6 +33,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.TimeZone;
 
+import android.os.Handler;
+import android.os.Looper;
+
 public class MainActivity extends AppCompatActivity {
 
     // 今天到期以及未来 1～3 天到期的食品归为临期。
@@ -40,6 +43,36 @@ public class MainActivity extends AppCompatActivity {
 
     private static final long MILLIS_PER_DAY =
             24L * 60L * 60L * 1000L;
+
+    // 仅在首页处于前台时检查日期变化。
+    private static final long DATE_CHECK_INTERVAL_MS = 30_000L;
+
+    private final Handler dateCheckHandler =
+            new Handler(Looper.getMainLooper());
+
+    private boolean dateCheckActive = false;
+    private String lastDateKey = "";
+
+    private final Runnable dateCheckTask = new Runnable() {
+        @Override
+        public void run() {
+            if (!dateCheckActive) {
+                return;
+            }
+
+            String currentDateKey = getCurrentDateKey();
+
+            if (!currentDateKey.equals(lastDateKey)) {
+                lastDateKey = currentDateKey;
+                refreshFoodList();
+            }
+
+            dateCheckHandler.postDelayed(
+                    this,
+                    DATE_CHECK_INTERVAL_MS
+            );
+        }
+    };
 
     private static final int COLOR_NORMAL = Color.rgb(36, 75, 53);
     private static final int COLOR_NEAR = Color.rgb(148, 78, 0);
@@ -91,6 +124,12 @@ public class MainActivity extends AppCompatActivity {
         statusSpinner = findViewById(R.id.spinner_status);
 
         Button addButton = findViewById(R.id.btn_add_food);
+        Button resetFiltersButton =
+                findViewById(R.id.btn_reset_filters);
+
+        resetFiltersButton.setOnClickListener(
+                v -> resetFilters()
+        );
 
         foodAdapter = new FoodListAdapter();
         foodListView.setAdapter(foodAdapter);
@@ -139,8 +178,25 @@ public class MainActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
 
-        // 进入或返回首页时，重新读取库存并计算到期状态。
+        lastDateKey = getCurrentDateKey();
         refreshFoodList();
+
+        // 防止重复添加检查任务。
+        dateCheckHandler.removeCallbacks(dateCheckTask);
+        dateCheckActive = true;
+
+        dateCheckHandler.postDelayed(
+                dateCheckTask,
+                DATE_CHECK_INTERVAL_MS
+        );
+    }
+
+    @Override
+    protected void onPause() {
+        dateCheckActive = false;
+        dateCheckHandler.removeCallbacks(dateCheckTask);
+
+        super.onPause();
     }
 
     private void setupFilters() {
@@ -277,6 +333,17 @@ public class MainActivity extends AppCompatActivity {
         foodAdapter.notifyDataSetChanged();
     }
 
+    private String getCurrentDateKey() {
+        Calendar now = Calendar.getInstance();
+
+        return now.getTimeZone().getID()
+                + "|"
+                + now.get(Calendar.YEAR)
+                + "-"
+                + (now.get(Calendar.MONTH) + 1)
+                + "-"
+                + now.get(Calendar.DAY_OF_MONTH);
+    }
     private void updateReminder(
             int nearCount,
             int expiredCount,
@@ -336,6 +403,18 @@ public class MainActivity extends AppCompatActivity {
 
         storageSpinner.setSelection(0);
         statusSpinner.setSelection(targetStatus);
+
+        hideKeyboard();
+        renderFoodList();
+        foodListView.setSelection(0);
+    }
+
+    private void resetFilters() {
+        searchEditText.setText("");
+        searchEditText.clearFocus();
+
+        storageSpinner.setSelection(0);
+        statusSpinner.setSelection(0);
 
         hideKeyboard();
         renderFoodList();
@@ -828,9 +907,13 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
+        dateCheckActive = false;
+        dateCheckHandler.removeCallbacks(dateCheckTask);
+
         if (dbHelper != null) {
             dbHelper.close();
         }
+
         super.onDestroy();
     }
 }
