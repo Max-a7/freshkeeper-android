@@ -5,7 +5,8 @@
     android:layout_height="match_parent"
     android:orientation="vertical"
     android:padding="20dp"
-    android:background="#F5F8F4">
+    android:background="#F5F8F4"
+    android:focusableInTouchMode="true">
 
     <TextView
         android:layout_width="match_parent"
@@ -14,7 +15,7 @@
         android:textSize="25sp"
         android:textStyle="bold"
         android:textColor="#244B35"
-        android:layout_marginBottom="8dp" />
+        android:layout_marginBottom="6dp" />
 
     <TextView
         android:layout_width="match_parent"
@@ -22,34 +23,85 @@
         android:text="管理库存，优先使用临期食品"
         android:textSize="14sp"
         android:textColor="#66736A"
-        android:layout_marginBottom="12dp" />
+        android:layout_marginBottom="10dp" />
 
     <TextView
         android:id="@+id/tv_summary"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:text="正在读取库存"
-        android:textSize="15sp"
+        android:textSize="14sp"
         android:textColor="#244B35"
-        android:padding="12dp"
+        android:padding="10dp"
         android:background="#E4EFE3"
-        android:layout_marginBottom="10dp" />
+        android:layout_marginBottom="8dp" />
 
-    <EditText
-        android:id="@+id/et_search"
+    <TextView
+        android:id="@+id/tv_reminder"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:hint="搜索食品名称"
-        android:inputType="text"
-        android:singleLine="true"
-        android:maxLength="50"
+        android:text="正在检查到期状态"
+        android:textSize="13sp"
+        android:textColor="#244B35"
         android:layout_marginBottom="6dp" />
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
-        android:layout_marginBottom="10dp">
+        android:layout_marginBottom="6dp">
+
+        <TextView
+            android:id="@+id/tv_near_reminder"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:minHeight="48dp"
+            android:gravity="center"
+            android:padding="6dp"
+            android:text="临期 0 项"
+            android:textSize="13sp"
+            android:textStyle="bold"
+            android:textColor="#944E00"
+            android:background="#FFF1DB"
+            android:clickable="true"
+            android:focusable="true" />
+
+        <TextView
+            android:id="@+id/tv_expired_reminder"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="8dp"
+            android:minHeight="48dp"
+            android:gravity="center"
+            android:padding="6dp"
+            android:text="已过期 0 项"
+            android:textSize="13sp"
+            android:textStyle="bold"
+            android:textColor="#B02626"
+            android:background="#FFE7E7"
+            android:clickable="true"
+            android:focusable="true" />
+
+    </LinearLayout>
+
+    <EditText
+        android:id="@+id/et_search"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:minHeight="48dp"
+        android:hint="搜索食品名称"
+        android:inputType="text"
+        android:singleLine="true"
+        android:maxLength="50"
+        android:layout_marginBottom="4dp" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:layout_marginBottom="6dp">
 
         <LinearLayout
             android:layout_width="0dp"
@@ -104,13 +156,16 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:divider="#D8E3D6"
-            android:dividerHeight="1dp" />
+            android:dividerHeight="1dp"
+            android:paddingBottom="4dp"
+            android:clipToPadding="false" />
 
         <TextView
             android:id="@+id/tv_empty"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:gravity="center"
+            android:padding="16dp"
             android:text="暂无食品"
             android:textSize="16sp"
             android:textColor="#7B877E"
@@ -121,16 +176,17 @@
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="提示：点击食品可编辑或删除"
+        android:text="按到期日期排序 · 点击食品可编辑或删除"
         android:textSize="12sp"
         android:textColor="#7B877E"
-        android:layout_marginTop="8dp"
-        android:layout_marginBottom="8dp" />
+        android:layout_marginTop="6dp"
+        android:layout_marginBottom="6dp" />
 
     <Button
         android:id="@+id/btn_add_food"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:minHeight="48dp"
         android:text="添加食品"
         android:textSize="16sp"
         android:textColor="#FFFFFF"
