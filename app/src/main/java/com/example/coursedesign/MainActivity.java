@@ -2,7 +2,9 @@ package com.example.coursedesign;
 
 import android.app.DatePickerDialog;
 import android.content.Context;
+import android.content.Intent;
 import android.graphics.Color;
+import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -17,6 +19,7 @@ import android.widget.ArrayAdapter;
 import android.widget.BaseAdapter;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.ImageView;
 import android.widget.ListView;
 import android.widget.Spinner;
 import android.widget.TextView;
@@ -30,37 +33,45 @@ import java.text.ParsePosition;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Calendar;
+import java.util.Collections;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.TimeZone;
 
 public class MainActivity extends AppCompatActivity {
 
-    // 今天到期以及未来 1～3 天到期的食品归为临期。
     private static final int NEAR_EXPIRY_DAYS = 3;
 
     private static final long MILLIS_PER_DAY =
             24L * 60L * 60L * 1000L;
 
-    // 仅在首页处于前台时检查日期或时区变化。
     private static final long DATE_CHECK_INTERVAL_MS = 30_000L;
+    private static final long SEARCH_DEBOUNCE_MS = 250L;
 
-    // 与 status_filter_options 中的顺序保持一致。
+    private static final int REQUEST_PICK_IMAGE = 1001;
+
     private static final int FILTER_ALL = 0;
     private static final int FILTER_NORMAL = 1;
     private static final int FILTER_NEAR = 2;
     private static final int FILTER_EXPIRED = 3;
+    private static final int FILTER_INVALID = 4;
 
     private static final int COLOR_NORMAL = Color.rgb(36, 75, 53);
     private static final int COLOR_NEAR = Color.rgb(148, 78, 0);
     private static final int COLOR_EXPIRED = Color.rgb(176, 38, 38);
     private static final int COLOR_INVALID = Color.rgb(96, 70, 133);
 
-    private static final int BACKGROUND_NORMAL = Color.rgb(228, 239, 227);
-    private static final int BACKGROUND_NEAR = Color.rgb(255, 241, 219);
-    private static final int BACKGROUND_EXPIRED = Color.rgb(255, 231, 231);
-    private static final int BACKGROUND_INVALID = Color.rgb(239, 232, 248);
+    private static final int BACKGROUND_NORMAL =
+            Color.rgb(228, 239, 227);
+    private static final int BACKGROUND_NEAR =
+            Color.rgb(255, 241, 219);
+    private static final int BACKGROUND_EXPIRED =
+            Color.rgb(255, 231, 231);
+    private static final int BACKGROUND_INVALID =
+            Color.rgb(239, 232, 248);
 
     private enum ExpiryStatus {
         NORMAL,
@@ -73,17 +84,16 @@ public class MainActivity extends AppCompatActivity {
             new Handler(Looper.getMainLooper());
 
     private boolean dateCheckActive = false;
-    private String lastDateKey = "";
-
-    // 批量更新筛选条件时，暂时停止 TextWatcher 触发刷新。
     private boolean updatingFilters = false;
 
-    // 记录上次渲染使用的条件，避免 Spinner 回调重复刷新。
+    private String lastDateKey = "";
     private String lastRenderedKeyword;
     private int lastRenderedStorage = -1;
     private int lastRenderedStatus = -1;
+    private int lastRenderedCategory = -1;
 
     private FoodDbHelper dbHelper;
+    private FoodExtraDbHelper extraDbHelper;
     private FoodListAdapter foodAdapter;
 
     private ListView foodListView;
@@ -96,12 +106,18 @@ public class MainActivity extends AppCompatActivity {
     private EditText searchEditText;
     private Spinner storageSpinner;
     private Spinner statusSpinner;
+    private Spinner categoryFilterSpinner;
 
-    // 全部库存，用于全局统计。
     private final List<Food> foods = new ArrayList<>();
-
-    // 列表缓存食品及其本次刷新计算的到期状态。
     private final List<FoodRow> displayedRows = new ArrayList<>();
+
+    private final Map<Long, FoodExtraDbHelper.ExtraInfo> extraMap =
+            new HashMap<>();
+
+    // 当前正在编辑的表单与图片。
+    private AlertDialog currentFormDialog;
+    private ImageView currentFormImageView;
+    private String currentFormImageUri = "";
 
     private final Runnable dateCheckTask = new Runnable() {
         @Override
@@ -110,9 +126,7 @@ public class MainActivity extends AppCompatActivity {
                 return;
             }
 
-            String currentDateKey = getCurrentDateKey();
-
-            if (!currentDateKey.equals(lastDateKey)) {
+            if (!getCurrentDateKey().equals(lastDateKey)) {
                 refreshFoodList();
             }
 
@@ -123,12 +137,20 @@ public class MainActivity extends AppCompatActivity {
         }
     };
 
+    private final Runnable searchTask = new Runnable() {
+        @Override
+        public void run() {
+            renderIfFiltersChanged();
+        }
+    };
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
 
         dbHelper = new FoodDbHelper(this);
+        extraDbHelper = new FoodExtraDbHelper(this);
 
         foodListView = findViewById(R.id.list_food);
         summaryTextView = findViewById(R.id.tv_summary);
@@ -136,15 +158,17 @@ public class MainActivity extends AppCompatActivity {
 
         reminderTextView = findViewById(R.id.tv_reminder);
         nearReminderTextView = findViewById(R.id.tv_near_reminder);
-        expiredReminderTextView = findViewById(R.id.tv_expired_reminder);
+        expiredReminderTextView =
+                findViewById(R.id.tv_expired_reminder);
 
         searchEditText = findViewById(R.id.et_search);
         storageSpinner = findViewById(R.id.spinner_storage);
         statusSpinner = findViewById(R.id.spinner_status);
+        categoryFilterSpinner =
+                findViewById(R.id.spinner_category_filter);
 
         Button addButton = findViewById(R.id.btn_add_food);
-        Button resetFiltersButton =
-                findViewById(R.id.btn_reset_filters);
+        Button resetButton = findViewById(R.id.btn_reset_filters);
 
         foodAdapter = new FoodListAdapter();
         foodListView.setAdapter(foodAdapter);
@@ -156,7 +180,7 @@ public class MainActivity extends AppCompatActivity {
                 v -> showFoodFormDialog(null)
         );
 
-        resetFiltersButton.setOnClickListener(
+        resetButton.setOnClickListener(
                 v -> applyStatusFilter(FILTER_ALL)
         );
 
@@ -182,13 +206,27 @@ public class MainActivity extends AppCompatActivity {
         searchEditText.addTextChangedListener(new TextWatcher() {
             @Override
             public void beforeTextChanged(
-                    CharSequence s, int start, int count, int after) {
+                    CharSequence s,
+                    int start,
+                    int count,
+                    int after) {
             }
 
             @Override
             public void onTextChanged(
-                    CharSequence s, int start, int before, int count) {
-                renderIfFiltersChanged();
+                    CharSequence s,
+                    int start,
+                    int before,
+                    int count) {
+
+                dateCheckHandler.removeCallbacks(searchTask);
+
+                if (!updatingFilters) {
+                    dateCheckHandler.postDelayed(
+                            searchTask,
+                            SEARCH_DEBOUNCE_MS
+                    );
+                }
             }
 
             @Override
@@ -205,7 +243,6 @@ public class MainActivity extends AppCompatActivity {
 
         dateCheckHandler.removeCallbacks(dateCheckTask);
         dateCheckActive = true;
-
         dateCheckHandler.postDelayed(
                 dateCheckTask,
                 DATE_CHECK_INTERVAL_MS
@@ -216,35 +253,25 @@ public class MainActivity extends AppCompatActivity {
     protected void onPause() {
         dateCheckActive = false;
         dateCheckHandler.removeCallbacks(dateCheckTask);
+        dateCheckHandler.removeCallbacks(searchTask);
         super.onPause();
     }
 
     private void setupFilters() {
-        ArrayAdapter<CharSequence> storageAdapter =
-                ArrayAdapter.createFromResource(
-                        this,
-                        R.array.storage_filter_options,
-                        android.R.layout.simple_spinner_item
-                );
-
-        storageAdapter.setDropDownViewResource(
-                android.R.layout.simple_spinner_dropdown_item
+        setSpinnerOptions(
+                storageSpinner,
+                R.array.storage_filter_options
         );
 
-        storageSpinner.setAdapter(storageAdapter);
-
-        ArrayAdapter<CharSequence> statusAdapter =
-                ArrayAdapter.createFromResource(
-                        this,
-                        R.array.status_filter_options,
-                        android.R.layout.simple_spinner_item
-                );
-
-        statusAdapter.setDropDownViewResource(
-                android.R.layout.simple_spinner_dropdown_item
+        setSpinnerOptions(
+                statusSpinner,
+                R.array.status_filter_options
         );
 
-        statusSpinner.setAdapter(statusAdapter);
+        setSpinnerOptions(
+                categoryFilterSpinner,
+                R.array.category_filter_options
+        );
 
         AdapterView.OnItemSelectedListener listener =
                 new AdapterView.OnItemSelectedListener() {
@@ -258,12 +285,32 @@ public class MainActivity extends AppCompatActivity {
                     }
 
                     @Override
-                    public void onNothingSelected(AdapterView<?> parent) {
+                    public void onNothingSelected(
+                            AdapterView<?> parent) {
                     }
                 };
 
         storageSpinner.setOnItemSelectedListener(listener);
         statusSpinner.setOnItemSelectedListener(listener);
+        categoryFilterSpinner.setOnItemSelectedListener(listener);
+    }
+
+    private void setSpinnerOptions(
+            Spinner spinner,
+            int arrayResource) {
+
+        ArrayAdapter<CharSequence> adapter =
+                ArrayAdapter.createFromResource(
+                        this,
+                        arrayResource,
+                        android.R.layout.simple_spinner_item
+                );
+
+        adapter.setDropDownViewResource(
+                android.R.layout.simple_spinner_dropdown_item
+        );
+
+        spinner.setAdapter(adapter);
     }
 
     private String getSearchKeyword() {
@@ -279,58 +326,89 @@ public class MainActivity extends AppCompatActivity {
         }
 
         String keyword = getSearchKeyword();
-        int storageFilter = storageSpinner.getSelectedItemPosition();
-        int statusFilter = statusSpinner.getSelectedItemPosition();
+        int storage = storageSpinner.getSelectedItemPosition();
+        int status = statusSpinner.getSelectedItemPosition();
+        int category =
+                categoryFilterSpinner.getSelectedItemPosition();
 
         if (!keyword.equals(lastRenderedKeyword)
-                || storageFilter != lastRenderedStorage
-                || statusFilter != lastRenderedStatus
+                || storage != lastRenderedStorage
+                || status != lastRenderedStatus
+                || category != lastRenderedCategory
                 || !getCurrentDateKey().equals(lastDateKey)) {
             renderFoodList();
         }
     }
 
     private void refreshFoodList() {
-        if (dbHelper == null) {
+        if (dbHelper == null || extraDbHelper == null) {
             return;
         }
 
-        foods.clear();
+        // 先加载成功，再替换缓存，避免加载失败时清空页面。
+        try {
+            List<Food> loadedFoods = dbHelper.getAllFoods();
 
-        // 保留 FoodDbHelper.getAllFoods() 返回的顺序。
-        List<Food> loadedFoods = dbHelper.getAllFoods();
+            Map<Long, FoodExtraDbHelper.ExtraInfo> loadedExtras =
+                    extraDbHelper.getAllExtras();
 
-        if (loadedFoods != null) {
-            for (Food food : loadedFoods) {
-                if (food != null) {
-                    foods.add(food);
+            foods.clear();
+
+            if (loadedFoods != null) {
+                for (Food food : loadedFoods) {
+                    if (food != null) {
+                        foods.add(food);
+                    }
                 }
             }
+
+            extraMap.clear();
+            extraMap.putAll(loadedExtras);
+
+            renderFoodList();
+
+        } catch (RuntimeException e) {
+            showToast("读取库存失败，请重试");
+        }
+    }
+
+    private FoodExtraDbHelper.ExtraInfo getExtra(long foodId) {
+        FoodExtraDbHelper.ExtraInfo extra = extraMap.get(foodId);
+
+        if (extra == null) {
+            return new FoodExtraDbHelper.ExtraInfo(
+                    "其他",
+                    "",
+                    ""
+            );
         }
 
-        // 数据变化时必须刷新，不能只检查筛选条件。
-        renderFoodList();
+        return extra;
     }
 
     private void renderFoodList() {
         if (foodAdapter == null
                 || searchEditText == null
                 || storageSpinner == null
-                || statusSpinner == null) {
+                || statusSpinner == null
+                || categoryFilterSpinner == null) {
             return;
         }
 
         String keyword = getSearchKeyword();
-        int storageFilter = storageSpinner.getSelectedItemPosition();
-        int statusFilter = statusSpinner.getSelectedItemPosition();
+        int storageFilter =
+                storageSpinner.getSelectedItemPosition();
+        int statusFilter =
+                statusSpinner.getSelectedItemPosition();
+        int categoryFilter =
+                categoryFilterSpinner.getSelectedItemPosition();
 
-        // 本次统计和所有列表项共用同一个“今天”。
         Calendar localToday = Calendar.getInstance();
         long todayAsUtcMillis = getTodayAsUtcMillis(localToday);
 
-        int nearExpiryCount = 0;
+        int nearCount = 0;
         int expiredCount = 0;
-        int invalidDateCount = 0;
+        int invalidCount = 0;
 
         displayedRows.clear();
 
@@ -341,17 +419,18 @@ public class MainActivity extends AppCompatActivity {
             );
 
             ExpiryStatus status = getExpiryStatus(remainingDays);
+            FoodExtraDbHelper.ExtraInfo extra =
+                    getExtra(food.getId());
 
-            // 全局统计不受搜索、筛选影响。
             switch (status) {
                 case NEAR:
-                    nearExpiryCount++;
+                    nearCount++;
                     break;
                 case EXPIRED:
                     expiredCount++;
                     break;
                 case INVALID:
-                    invalidDateCount++;
+                    invalidCount++;
                     break;
                 default:
                     break;
@@ -362,60 +441,152 @@ public class MainActivity extends AppCompatActivity {
                     .contains(keyword);
 
             if (nameMatches
-                    && matchesStorage(food.getStorage(), storageFilter)
-                    && matchesStatus(status, statusFilter)) {
+                    && matchesStorage(
+                    food.getStorage(),
+                    storageFilter
+            )
+                    && matchesStatus(status, statusFilter)
+                    && matchesCategory(
+                    extra.category,
+                    categoryFilter
+            )) {
+
                 displayedRows.add(
-                        new FoodRow(food, remainingDays, status)
+                        new FoodRow(
+                                food,
+                                extra,
+                                remainingDays,
+                                status
+                        )
                 );
             }
         }
 
-        if (foods.isEmpty()) {
-            emptyTextView.setText(
-                    "库存还是空的\n点击下方按钮添加第一项食品"
-            );
-        } else {
-            emptyTextView.setText(
-                    "没有符合条件的食品\n请修改搜索词或筛选条件"
-            );
-        }
+        sortDisplayedRows();
+
+        emptyTextView.setText(
+                foods.isEmpty()
+                        ? "库存还是空的\n点击下方按钮添加第一项食品"
+                        : "没有符合条件的食品\n请修改搜索词或筛选条件"
+        );
 
         summaryTextView.setText(
                 getString(
                         R.string.inventory_summary,
                         foods.size(),
-                        nearExpiryCount,
+                        nearCount,
                         expiredCount,
                         displayedRows.size()
                 )
         );
 
-        updateReminder(
-                nearExpiryCount,
-                expiredCount,
-                invalidDateCount
-        );
+        updateReminder(nearCount, expiredCount, invalidCount);
 
         lastRenderedKeyword = keyword;
         lastRenderedStorage = storageFilter;
         lastRenderedStatus = statusFilter;
+        lastRenderedCategory = categoryFilter;
         lastDateKey = getDateKey(localToday);
 
         foodAdapter.notifyDataSetChanged();
     }
 
-    private String getCurrentDateKey() {
-        return getDateKey(Calendar.getInstance());
+    private void sortDisplayedRows() {
+        Collections.sort(displayedRows, (left, right) -> {
+            Long leftDays = left.remainingDays;
+            Long rightDays = right.remainingDays;
+
+            if (leftDays == null && rightDays == null) {
+                return Long.compare(
+                        left.food.getId(),
+                        right.food.getId()
+                );
+            }
+
+            if (leftDays == null) {
+                return 1;
+            }
+
+            if (rightDays == null) {
+                return -1;
+            }
+
+            int result = Long.compare(leftDays, rightDays);
+
+            return result != 0
+                    ? result
+                    : Long.compare(
+                    left.food.getId(),
+                    right.food.getId()
+            );
+        });
     }
 
-    private String getDateKey(Calendar calendar) {
-        return calendar.getTimeZone().getID()
-                + "|"
-                + calendar.get(Calendar.YEAR)
-                + "-"
-                + (calendar.get(Calendar.MONTH) + 1)
-                + "-"
-                + calendar.get(Calendar.DAY_OF_MONTH);
+    private boolean matchesCategory(
+            String category,
+            int filterPosition) {
+
+        if (filterPosition <= 0) {
+            return true;
+        }
+
+        Object selected = categoryFilterSpinner.getSelectedItem();
+
+        return selected != null
+                && selected.toString().equals(category);
+    }
+
+    private boolean matchesStorage(String storage, int filter) {
+        String normalized = safeText(storage).trim();
+
+        switch (filter) {
+            case 1:
+                return "冷藏".equals(normalized);
+            case 2:
+                return "冷冻".equals(normalized);
+            case 3:
+                return "常温".equals(normalized);
+            case 4:
+                return !"冷藏".equals(normalized)
+                        && !"冷冻".equals(normalized)
+                        && !"常温".equals(normalized);
+            default:
+                return true;
+        }
+    }
+
+    private ExpiryStatus getExpiryStatus(Long remainingDays) {
+        if (remainingDays == null) {
+            return ExpiryStatus.INVALID;
+        }
+
+        if (remainingDays < 0) {
+            return ExpiryStatus.EXPIRED;
+        }
+
+        if (remainingDays <= NEAR_EXPIRY_DAYS) {
+            return ExpiryStatus.NEAR;
+        }
+
+        return ExpiryStatus.NORMAL;
+    }
+
+    private boolean matchesStatus(
+            ExpiryStatus status,
+            int filter) {
+
+        switch (filter) {
+            case FILTER_NORMAL:
+                return status == ExpiryStatus.NORMAL;
+            case FILTER_NEAR:
+                return status == ExpiryStatus.NEAR;
+            case FILTER_EXPIRED:
+                return status == ExpiryStatus.EXPIRED;
+            case FILTER_INVALID:
+                return status == ExpiryStatus.INVALID;
+            default:
+                return true;
+        }
     }
 
     private void updateReminder(
@@ -438,8 +609,13 @@ public class MainActivity extends AppCompatActivity {
         nearReminderTextView.setEnabled(nearCount > 0);
         expiredReminderTextView.setEnabled(expiredCount > 0);
 
-        nearReminderTextView.setAlpha(nearCount > 0 ? 1.0f : 0.6f);
-        expiredReminderTextView.setAlpha(expiredCount > 0 ? 1.0f : 0.6f);
+        nearReminderTextView.setAlpha(
+                nearCount > 0 ? 1.0f : 0.6f
+        );
+
+        expiredReminderTextView.setAlpha(
+                expiredCount > 0 ? 1.0f : 0.6f
+        );
 
         String message;
         int messageColor;
@@ -460,7 +636,7 @@ public class MainActivity extends AppCompatActivity {
 
         if (invalidCount > 0) {
             message += "\n另有 " + invalidCount
-                    + " 项日期异常，请在“全部状态”下检查并编辑。";
+                    + " 项到期日期异常，请筛选后编辑修正。";
 
             if (nearCount == 0 && expiredCount == 0) {
                 messageColor = COLOR_INVALID;
@@ -471,16 +647,16 @@ public class MainActivity extends AppCompatActivity {
         reminderTextView.setTextColor(messageColor);
     }
 
-    /**
-     * 提醒快捷筛选和重置筛选共用此方法。
-     */
     private void applyStatusFilter(int targetStatus) {
+        dateCheckHandler.removeCallbacks(searchTask);
         updatingFilters = true;
 
         try {
             searchEditText.setText("");
             searchEditText.clearFocus();
+
             storageSpinner.setSelection(0);
+            categoryFilterSpinner.setSelection(0);
             statusSpinner.setSelection(targetStatus);
         } finally {
             updatingFilters = false;
@@ -505,99 +681,6 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
-    private boolean matchesStorage(String storage, int filter) {
-        String normalized = safeText(storage).trim();
-
-        switch (filter) {
-            case 1:
-                return "冷藏".equals(normalized);
-            case 2:
-                return "冷冻".equals(normalized);
-            case 3:
-                return "常温".equals(normalized);
-            case 4:
-                return !"冷藏".equals(normalized)
-                        && !"冷冻".equals(normalized)
-                        && !"常温".equals(normalized);
-            default:
-                return true;
-        }
-    }
-
-    /**
-     * 唯一的到期状态分类入口。
-     */
-    private ExpiryStatus getExpiryStatus(Long remainingDays) {
-        if (remainingDays == null) {
-            return ExpiryStatus.INVALID;
-        }
-
-        if (remainingDays < 0) {
-            return ExpiryStatus.EXPIRED;
-        }
-
-        if (remainingDays <= NEAR_EXPIRY_DAYS) {
-            return ExpiryStatus.NEAR;
-        }
-
-        return ExpiryStatus.NORMAL;
-    }
-
-    private boolean matchesStatus(ExpiryStatus status, int filter) {
-        switch (filter) {
-            case FILTER_NORMAL:
-                return status == ExpiryStatus.NORMAL;
-            case FILTER_NEAR:
-                return status == ExpiryStatus.NEAR;
-            case FILTER_EXPIRED:
-                return status == ExpiryStatus.EXPIRED;
-            default:
-                // 全部状态包括日期异常记录，方便修正。
-                return true;
-        }
-    }
-
-    private String getStatusText(FoodRow row) {
-        switch (row.status) {
-            case INVALID:
-                return "日期异常，请编辑检查";
-            case EXPIRED:
-                return "已过期 " + (-row.remainingDays) + " 天";
-            case NEAR:
-                return row.remainingDays == 0
-                        ? "临期：今天到期"
-                        : "临期：剩余 " + row.remainingDays + " 天";
-            default:
-                return "正常：剩余 " + row.remainingDays + " 天";
-        }
-    }
-
-    private int getStatusColor(ExpiryStatus status) {
-        switch (status) {
-            case INVALID:
-                return COLOR_INVALID;
-            case EXPIRED:
-                return COLOR_EXPIRED;
-            case NEAR:
-                return COLOR_NEAR;
-            default:
-                return COLOR_NORMAL;
-        }
-    }
-
-    private int getStatusBackground(ExpiryStatus status) {
-        switch (status) {
-            case INVALID:
-                return BACKGROUND_INVALID;
-            case EXPIRED:
-                return BACKGROUND_EXPIRED;
-            case NEAR:
-                return BACKGROUND_NEAR;
-            default:
-                return BACKGROUND_NORMAL;
-        }
-    }
-
     private void showFoodFormDialog(Food editingFood) {
         View dialogView = getLayoutInflater().inflate(
                 R.layout.dialog_add_food,
@@ -612,62 +695,146 @@ public class MainActivity extends AppCompatActivity {
                 dialogView.findViewById(R.id.et_unit);
         EditText storageEditText =
                 dialogView.findViewById(R.id.et_storage);
+        EditText purchaseEditText =
+                dialogView.findViewById(R.id.et_purchase_date);
         EditText expiryEditText =
                 dialogView.findViewById(R.id.et_expiry_date);
+
+        Spinner categorySpinner =
+                dialogView.findViewById(R.id.spinner_food_category);
+
+        ImageView imageView =
+                dialogView.findViewById(R.id.iv_food_preview);
+
+        Button chooseImageButton =
+                dialogView.findViewById(R.id.btn_choose_image);
+        Button clearImageButton =
+                dialogView.findViewById(R.id.btn_clear_image);
+        Button clearPurchaseButton =
+                dialogView.findViewById(R.id.btn_clear_purchase_date);
+
+        setSpinnerOptions(
+                categorySpinner,
+                R.array.food_category_options
+        );
+
+        currentFormImageView = imageView;
+        currentFormImageUri = "";
 
         if (editingFood == null) {
             quantityEditText.setText("1");
             unitEditText.setText("个");
             storageEditText.setText("冷藏");
+
+            purchaseEditText.setText(getTodayDateText());
+
+            // 新增时默认“其他”，避免随意给食品指定类别。
+            selectSpinnerValue(categorySpinner, "其他");
+
         } else {
+            FoodExtraDbHelper.ExtraInfo extra =
+                    getExtra(editingFood.getId());
+
             nameEditText.setText(safeText(editingFood.getName()));
 
-            double existingQuantity = editingFood.getQuantity();
-            if (Double.isNaN(existingQuantity)
-                    || Double.isInfinite(existingQuantity)
-                    || existingQuantity <= 0) {
+            double quantity = editingFood.getQuantity();
+
+            if (Double.isNaN(quantity)
+                    || Double.isInfinite(quantity)
+                    || quantity <= 0) {
                 quantityEditText.setText("");
             } else {
-                quantityEditText.setText(
-                        formatQuantity(existingQuantity)
-                );
+                quantityEditText.setText(formatQuantity(quantity));
             }
 
             unitEditText.setText(safeText(editingFood.getUnit()));
-            storageEditText.setText(safeText(editingFood.getStorage()));
-            expiryEditText.setText(safeText(editingFood.getExpiryDate()));
+            storageEditText.setText(
+                    safeText(editingFood.getStorage())
+            );
+
+            purchaseEditText.setText(extra.purchaseDate);
+            expiryEditText.setText(
+                    safeText(editingFood.getExpiryDate())
+            );
+
+            selectSpinnerValue(categorySpinner, extra.category);
+
+            currentFormImageUri = extra.imageUri;
         }
+
+        displayImage(imageView, currentFormImageUri);
+
+        purchaseEditText.setOnClickListener(
+                v -> showDatePicker(purchaseEditText)
+        );
 
         expiryEditText.setOnClickListener(
                 v -> showDatePicker(expiryEditText)
         );
 
+        clearPurchaseButton.setOnClickListener(v -> {
+            purchaseEditText.setText("");
+            purchaseEditText.setError(null);
+        });
+
+        chooseImageButton.setOnClickListener(
+                v -> openImagePicker()
+        );
+
+        clearImageButton.setOnClickListener(v -> {
+            currentFormImageUri = "";
+            displayImage(imageView, "");
+        });
+
         AlertDialog dialog = new AlertDialog.Builder(this)
-                .setTitle(editingFood == null ? "添加食品" : "编辑食品")
+                .setTitle(
+                        editingFood == null ? "添加食品" : "编辑食品"
+                )
                 .setView(dialogView)
                 .setPositiveButton("保存", null)
                 .setNegativeButton("取消", null)
                 .create();
 
-        // 显示后绑定保存事件，校验失败时不关闭表单。
+        currentFormDialog = dialog;
+
+        dialog.setOnDismissListener(dialogInterface -> {
+            if (currentFormDialog == dialog) {
+                currentFormDialog = null;
+                currentFormImageView = null;
+                currentFormImageUri = "";
+            }
+        });
+
         dialog.setOnShowListener(dialogInterface -> {
             Button saveButton =
                     dialog.getButton(AlertDialog.BUTTON_POSITIVE);
 
             saveButton.setOnClickListener(v -> {
-                String name = nameEditText.getText().toString().trim();
+                String name =
+                        nameEditText.getText().toString().trim();
                 String quantityText =
                         quantityEditText.getText().toString().trim();
-                String unit = unitEditText.getText().toString().trim();
+                String unit =
+                        unitEditText.getText().toString().trim();
                 String storage =
                         storageEditText.getText().toString().trim();
+                String purchase =
+                        purchaseEditText.getText().toString().trim();
                 String expiry =
                         expiryEditText.getText().toString().trim();
+
+                Object categoryItem =
+                        categorySpinner.getSelectedItem();
+
+                String category = categoryItem == null
+                        ? "其他"
+                        : categoryItem.toString();
 
                 nameEditText.setError(null);
                 quantityEditText.setError(null);
                 unitEditText.setError(null);
                 storageEditText.setError(null);
+                purchaseEditText.setError(null);
                 expiryEditText.setError(null);
 
                 if (name.isEmpty()) {
@@ -703,7 +870,9 @@ public class MainActivity extends AppCompatActivity {
                 }
 
                 if (unit.isEmpty()) {
-                    unitEditText.setError("请输入单位，例如个、盒、kg");
+                    unitEditText.setError(
+                            "请输入单位，例如个、盒、kg"
+                    );
                     unitEditText.requestFocus();
                     return;
                 }
@@ -714,57 +883,258 @@ public class MainActivity extends AppCompatActivity {
                     return;
                 }
 
-                if (expiry.isEmpty()) {
-                    expiryEditText.setError("请选择到期日期");
-                    showToast("请选择到期日期");
+                Date expiryDate = parseDateStrictly(expiry);
+
+                if (expiryDate == null) {
+                    expiryEditText.setError("请选择有效的到期日期");
+                    showToast("请选择有效的到期日期");
                     return;
                 }
 
-                if (parseDateStrictly(expiry) == null) {
-                    expiryEditText.setError("日期格式应为 yyyy-MM-dd");
-                    showToast("到期日期无效，请重新选择");
-                    return;
+                // 购买日期允许留空，兼容不知道购买日期的旧库存。
+                if (!purchase.isEmpty()) {
+                    Date purchaseDate = parseDateStrictly(purchase);
+
+                    if (purchaseDate == null) {
+                        purchaseEditText.setError(
+                                "请选择有效的购买日期"
+                        );
+                        showToast("购买日期无效");
+                        return;
+                    }
+
+                    long todayAsUtcMillis =
+                            getTodayAsUtcMillis(
+                                    Calendar.getInstance()
+                            );
+
+                    if (purchaseDate.getTime() > todayAsUtcMillis) {
+                        purchaseEditText.setError(
+                                "购买日期不能晚于今天"
+                        );
+                        showToast("购买日期不能晚于今天");
+                        return;
+                    }
+
+                    // 不禁止“购买日期晚于到期日期”，
+                    // 以保留记录已过期食品的能力。
                 }
 
-                // 允许记录已过期食品，不限制日期必须在未来。
-                boolean success;
+                long foodId;
 
-                if (editingFood == null) {
-                    success = dbHelper.insertFood(
-                            name,
-                            quantity,
-                            unit,
-                            storage,
-                            expiry
-                    ) != -1;
-                } else {
-                    success = dbHelper.updateFood(
-                            editingFood.getId(),
-                            name,
-                            quantity,
-                            unit,
-                            storage,
-                            expiry
-                    ) > 0;
-                }
+                try {
+                    if (editingFood == null) {
+                        foodId = dbHelper.insertFood(
+                                name,
+                                quantity,
+                                unit,
+                                storage,
+                                expiry
+                        );
 
-                if (!success) {
+                        if (foodId == -1) {
+                            showToast("保存失败，请重试");
+                            return;
+                        }
+
+                    } else {
+                        int updatedRows = dbHelper.updateFood(
+                                editingFood.getId(),
+                                name,
+                                quantity,
+                                unit,
+                                storage,
+                                expiry
+                        );
+
+                        if (updatedRows <= 0) {
+                            showToast("保存失败，请重试");
+                            return;
+                        }
+
+                        foodId = editingFood.getId();
+                    }
+
+                } catch (RuntimeException e) {
                     showToast("保存失败，请重试");
                     return;
                 }
 
-                showToast(
-                        editingFood == null
-                                ? "食品已添加"
-                                : "食品已更新"
-                );
+                boolean extraSaved;
+
+                try {
+                    extraSaved = extraDbHelper.saveExtra(
+                            foodId,
+                            category,
+                            purchase,
+                            currentFormImageUri
+                    );
+                } catch (RuntimeException e) {
+                    extraSaved = false;
+                }
 
                 refreshFoodList();
                 dialog.dismiss();
+
+                if (extraSaved) {
+                    showToast(
+                            editingFood == null
+                                    ? "食品已添加"
+                                    : "食品已更新"
+                    );
+                } else {
+                    // 两个数据库不是同一个事务，
+                    // 如扩展信息保存失败，明确提示，
+                    // 并关闭新增表单以防重复插入基础库存。
+                    new AlertDialog.Builder(MainActivity.this)
+                            .setTitle("部分信息已保存")
+                            .setMessage(
+                                    "食品基础信息已保存，"
+                                            + "但分类、购买日期或图片保存失败。"
+                                            + "\n请点击该食品重新编辑补充，"
+                                            + "不要重复添加。"
+                            )
+                            .setPositiveButton("知道了", null)
+                            .show();
+                }
             });
         });
 
         dialog.show();
+    }
+
+    private void selectSpinnerValue(
+            Spinner spinner,
+            String value) {
+
+        for (int i = 0; i < spinner.getCount(); i++) {
+            Object item = spinner.getItemAtPosition(i);
+
+            if (item != null && item.toString().equals(value)) {
+                spinner.setSelection(i);
+                return;
+            }
+        }
+
+        spinner.setSelection(
+                Math.max(0, spinner.getCount() - 1)
+        );
+    }
+
+    /**
+     * 使用系统文档选择器。
+     *
+     * ACTION_OPEN_DOCUMENT 支持持久化读取权限，
+     * 不需要申请整个相册的读取权限。
+     */
+    @SuppressWarnings("deprecation")
+    private void openImagePicker() {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("image/*");
+
+        intent.addFlags(
+                Intent.FLAG_GRANT_READ_URI_PERMISSION
+                        | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+        );
+
+        try {
+            startActivityForResult(intent, REQUEST_PICK_IMAGE);
+        } catch (android.content.ActivityNotFoundException e) {
+            showToast("当前设备没有可用的图片选择器");
+        }
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    protected void onActivityResult(
+            int requestCode,
+            int resultCode,
+            Intent data) {
+
+        super.onActivityResult(requestCode, resultCode, data);
+
+        if (requestCode != REQUEST_PICK_IMAGE
+                || resultCode != RESULT_OK
+                || data == null
+                || data.getData() == null) {
+            return;
+        }
+
+        if (currentFormDialog == null
+                || !currentFormDialog.isShowing()
+                || currentFormImageView == null) {
+            showToast("编辑表单已关闭，请重新选择图片");
+            return;
+        }
+
+        Uri uri = data.getData();
+
+        int readFlags = data.getFlags()
+                & Intent.FLAG_GRANT_READ_URI_PERMISSION;
+
+        if (readFlags == 0) {
+            showToast("未获得图片读取权限，请重新选择");
+            return;
+        }
+
+        try {
+            getContentResolver().takePersistableUriPermission(
+                    uri,
+                    readFlags
+            );
+        } catch (RuntimeException e) {
+            showToast("无法保留此图片的读取权限，请选择其他图片");
+            return;
+        }
+
+        if (displayImage(
+                currentFormImageView,
+                uri.toString()
+        )) {
+            currentFormImageUri = uri.toString();
+        } else {
+            // 预览失败时保留原选择。
+            displayImage(
+                    currentFormImageView,
+                    currentFormImageUri
+            );
+            showToast("图片无法读取，请选择其他图片");
+        }
+    }
+
+    /**
+     * 每次绑定都先清空旧图片，避免 ListView 复用串图。
+     * 图片失效时显示系统占位图，不让页面崩溃。
+     */
+    private boolean displayImage(
+            ImageView imageView,
+            String imageUri) {
+
+        imageView.setImageDrawable(null);
+
+        if (safeText(imageUri).isEmpty()) {
+            imageView.setImageResource(
+                    android.R.drawable.ic_menu_gallery
+            );
+            return true;
+        }
+
+        try {
+            imageView.setImageURI(Uri.parse(imageUri));
+
+            if (imageView.getDrawable() != null) {
+                return true;
+            }
+        } catch (RuntimeException e) {
+            // 原图片被删除、权限失效等情况下使用占位图。
+        }
+
+        imageView.setImageResource(
+                android.R.drawable.ic_menu_gallery
+        );
+
+        return false;
     }
 
     private void showFoodActionsDialog(Food food) {
@@ -791,15 +1161,36 @@ public class MainActivity extends AppCompatActivity {
                                 + "”吗？删除后无法恢复。"
                 )
                 .setPositiveButton("删除", (dialog, which) -> {
-                    int deletedRows = dbHelper.deleteFood(food.getId());
+                    int deletedRows;
+
+                    try {
+                        deletedRows = dbHelper.deleteFood(
+                                food.getId()
+                        );
+                    } catch (RuntimeException e) {
+                        showToast("删除失败，请重试");
+                        return;
+                    }
+
+                    boolean extraDeleted = true;
+
+                    if (deletedRows > 0) {
+                        try {
+                            extraDbHelper.deleteExtra(food.getId());
+                        } catch (RuntimeException e) {
+                            extraDeleted = false;
+                        }
+                    }
 
                     refreshFoodList();
 
-                    showToast(
-                            deletedRows > 0
-                                    ? "食品已删除"
-                                    : "删除失败，请重试"
-                    );
+                    if (deletedRows <= 0) {
+                        showToast("删除失败，请重试");
+                    } else if (!extraDeleted) {
+                        showToast("食品已删除，但扩展记录清理失败");
+                    } else {
+                        showToast("食品已删除");
+                    }
                 })
                 .setNegativeButton("取消", null)
                 .show();
@@ -826,21 +1217,23 @@ public class MainActivity extends AppCompatActivity {
 
             initialYear = selectedCalendar.get(Calendar.YEAR);
             initialMonth = selectedCalendar.get(Calendar.MONTH);
-            initialDay = selectedCalendar.get(Calendar.DAY_OF_MONTH);
+            initialDay =
+                    selectedCalendar.get(Calendar.DAY_OF_MONTH);
         }
 
         DatePickerDialog picker = new DatePickerDialog(
                 this,
                 (view, year, month, dayOfMonth) -> {
-                    String dateText = String.format(
-                            Locale.US,
-                            "%04d-%02d-%02d",
-                            year,
-                            month + 1,
-                            dayOfMonth
+                    targetEditText.setText(
+                            String.format(
+                                    Locale.US,
+                                    "%04d-%02d-%02d",
+                                    year,
+                                    month + 1,
+                                    dayOfMonth
+                            )
                     );
 
-                    targetEditText.setText(dateText);
                     targetEditText.setError(null);
                 },
                 initialYear,
@@ -851,13 +1244,11 @@ public class MainActivity extends AppCompatActivity {
         picker.show();
     }
 
-    /**
-     * 严格解析 yyyy-MM-dd。
-     * 使用 UTC 表示日期，不将用户日期当作本地时间戳。
-     */
     private Date parseDateStrictly(String dateText) {
         if (dateText == null
-                || !dateText.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}")) {
+                || !dateText.matches(
+                "[0-9]{4}-[0-9]{2}-[0-9]{2}"
+        )) {
             return null;
         }
 
@@ -878,9 +1269,6 @@ public class MainActivity extends AppCompatActivity {
         return parsedDate;
     }
 
-    /**
-     * 将设备本地今天的年月日映射到 UTC 午夜。
-     */
     private long getTodayAsUtcMillis(Calendar localToday) {
         Calendar todayAsUtc = Calendar.getInstance(
                 TimeZone.getTimeZone("UTC"),
@@ -901,10 +1289,6 @@ public class MainActivity extends AppCompatActivity {
         return todayAsUtc.getTimeInMillis();
     }
 
-    /**
-     * 两个日期均以 UTC 午夜表示，因此按自然日计算，
-     * 不受当前时分秒或夏令时造成的小时数变化影响。
-     */
     private Long calculateRemainingDays(
             String expiryDate,
             long todayAsUtcMillis) {
@@ -917,6 +1301,75 @@ public class MainActivity extends AppCompatActivity {
 
         return (expiry.getTime() - todayAsUtcMillis)
                 / MILLIS_PER_DAY;
+    }
+
+    private String getTodayDateText() {
+        Calendar calendar = Calendar.getInstance();
+
+        return String.format(
+                Locale.US,
+                "%04d-%02d-%02d",
+                calendar.get(Calendar.YEAR),
+                calendar.get(Calendar.MONTH) + 1,
+                calendar.get(Calendar.DAY_OF_MONTH)
+        );
+    }
+
+    private String getCurrentDateKey() {
+        return getDateKey(Calendar.getInstance());
+    }
+
+    private String getDateKey(Calendar calendar) {
+        return calendar.getTimeZone().getID()
+                + "|"
+                + calendar.get(Calendar.YEAR)
+                + "-"
+                + (calendar.get(Calendar.MONTH) + 1)
+                + "-"
+                + calendar.get(Calendar.DAY_OF_MONTH);
+    }
+
+    private String getStatusText(FoodRow row) {
+        switch (row.status) {
+            case INVALID:
+                return "日期异常，请编辑检查";
+            case EXPIRED:
+                return "已过期 " + (-row.remainingDays) + " 天";
+            case NEAR:
+                return row.remainingDays == 0
+                        ? "临期：今天到期"
+                        : "临期：剩余 "
+                        + row.remainingDays + " 天";
+            default:
+                return "正常：剩余 "
+                        + row.remainingDays + " 天";
+        }
+    }
+
+    private int getStatusColor(ExpiryStatus status) {
+        switch (status) {
+            case INVALID:
+                return COLOR_INVALID;
+            case EXPIRED:
+                return COLOR_EXPIRED;
+            case NEAR:
+                return COLOR_NEAR;
+            default:
+                return COLOR_NORMAL;
+        }
+    }
+
+    private int getStatusBackground(ExpiryStatus status) {
+        switch (status) {
+            case INVALID:
+                return BACKGROUND_INVALID;
+            case EXPIRED:
+                return BACKGROUND_EXPIRED;
+            case NEAR:
+                return BACKGROUND_NEAR;
+            default:
+                return BACKGROUND_NORMAL;
+        }
     }
 
     private String formatQuantity(double quantity) {
@@ -941,23 +1394,28 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void showToast(String message) {
-        Toast.makeText(this, message, Toast.LENGTH_SHORT).show();
+        Toast.makeText(
+                this,
+                message,
+                Toast.LENGTH_SHORT
+        ).show();
     }
 
-    /**
-     * 保存本次渲染的计算结果。
-     * 列表复用时不再重新解析日期或读取当前时间。
-     */
     private static class FoodRow {
+
         final Food food;
+        final FoodExtraDbHelper.ExtraInfo extra;
         final Long remainingDays;
         final ExpiryStatus status;
 
         FoodRow(
                 Food food,
+                FoodExtraDbHelper.ExtraInfo extra,
                 Long remainingDays,
                 ExpiryStatus status) {
+
             this.food = food;
+            this.extra = extra;
             this.remainingDays = remainingDays;
             this.status = status;
         }
@@ -990,28 +1448,60 @@ public class MainActivity extends AppCompatActivity {
 
             if (convertView == null) {
                 convertView = LayoutInflater.from(MainActivity.this)
-                        .inflate(R.layout.item_food, parent, false);
+                        .inflate(
+                                R.layout.item_food,
+                                parent,
+                                false
+                        );
 
                 holder = new FoodViewHolder();
 
+                holder.imageView =
+                        convertView.findViewById(
+                                R.id.iv_food_image
+                        );
                 holder.nameTextView =
-                        convertView.findViewById(R.id.tv_food_name);
+                        convertView.findViewById(
+                                R.id.tv_food_name
+                        );
+                holder.categoryTextView =
+                        convertView.findViewById(
+                                R.id.tv_food_category
+                        );
                 holder.quantityTextView =
-                        convertView.findViewById(R.id.tv_food_quantity);
+                        convertView.findViewById(
+                                R.id.tv_food_quantity
+                        );
+                holder.purchaseTextView =
+                        convertView.findViewById(
+                                R.id.tv_food_purchase
+                        );
                 holder.expiryTextView =
-                        convertView.findViewById(R.id.tv_food_expiry);
+                        convertView.findViewById(
+                                R.id.tv_food_expiry
+                        );
                 holder.statusTextView =
-                        convertView.findViewById(R.id.tv_food_status);
+                        convertView.findViewById(
+                                R.id.tv_food_status
+                        );
 
                 convertView.setTag(holder);
+
             } else {
                 holder = (FoodViewHolder) convertView.getTag();
             }
 
             FoodRow row = displayedRows.get(position);
             Food food = row.food;
+            FoodExtraDbHelper.ExtraInfo extra = row.extra;
 
-            holder.nameTextView.setText(getFoodDisplayName(food));
+            holder.nameTextView.setText(
+                    getFoodDisplayName(food)
+            );
+
+            holder.categoryTextView.setText(
+                    "分类：" + extra.category
+            );
 
             holder.quantityTextView.setText(
                     "剩余 " + formatQuantity(food.getQuantity())
@@ -1019,14 +1509,20 @@ public class MainActivity extends AppCompatActivity {
                             + " · " + safeText(food.getStorage())
             );
 
-            String expiryDate = safeText(food.getExpiryDate());
+            holder.purchaseTextView.setText(
+                    "购买日期："
+                            + (extra.purchaseDate.isEmpty()
+                            ? "未填写"
+                            : extra.purchaseDate)
+            );
+
+            String expiry = safeText(food.getExpiryDate());
 
             holder.expiryTextView.setText(
                     "到期日期："
-                            + (expiryDate.isEmpty() ? "未填写" : expiryDate)
+                            + (expiry.isEmpty() ? "未填写" : expiry)
             );
 
-            // 每次绑定完整设置状态，避免复用导致颜色错乱。
             holder.statusTextView.setText(getStatusText(row));
             holder.statusTextView.setTextColor(
                     getStatusColor(row.status)
@@ -1035,13 +1531,22 @@ public class MainActivity extends AppCompatActivity {
                     getStatusBackground(row.status)
             );
 
+            displayImage(holder.imageView, extra.imageUri);
+
+            holder.imageView.setContentDescription(
+                    getFoodDisplayName(food) + "的图片"
+            );
+
             return convertView;
         }
     }
 
     private static class FoodViewHolder {
+        ImageView imageView;
         TextView nameTextView;
+        TextView categoryTextView;
         TextView quantityTextView;
+        TextView purchaseTextView;
         TextView expiryTextView;
         TextView statusTextView;
     }
@@ -1049,10 +1554,20 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onDestroy() {
         dateCheckActive = false;
+
         dateCheckHandler.removeCallbacks(dateCheckTask);
+        dateCheckHandler.removeCallbacks(searchTask);
+
+        if (currentFormDialog != null) {
+            currentFormDialog.dismiss();
+        }
 
         if (dbHelper != null) {
             dbHelper.close();
+        }
+
+        if (extraDbHelper != null) {
+            extraDbHelper.close();
         }
 
         super.onDestroy();

@@ -3,49 +3,97 @@
     xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:orientation="vertical"
-    android:paddingStart="8dp"
-    android:paddingEnd="8dp"
-    android:paddingTop="12dp"
-    android:paddingBottom="12dp"
+    android:orientation="horizontal"
+    android:gravity="top"
+    android:padding="12dp"
+    android:background="#FFFFFF"
     android:descendantFocusability="blocksDescendants">
 
-    <TextView
-        android:id="@+id/tv_food_name"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:textSize="17sp"
-        android:textStyle="bold"
-        android:textColor="#244B35"
-        android:layout_marginBottom="4dp" />
+    <ImageView
+        android:id="@+id/iv_food_image"
+        android:layout_width="64dp"
+        android:layout_height="64dp"
+        android:padding="4dp"
+        android:background="#E4EFE3"
+        android:scaleType="centerCrop"
+        android:src="@android:drawable/ic_menu_gallery"
+        android:contentDescription="食品图片" />
 
-    <TextView
-        android:id="@+id/tv_food_quantity"
-        android:layout_width="match_parent"
+    <LinearLayout
+        android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:textSize="14sp"
-        android:textColor="#536359"
-        android:layout_marginBottom="3dp" />
+        android:layout_weight="1"
+        android:layout_marginStart="12dp"
+        android:orientation="vertical">
 
-    <TextView
-        android:id="@+id/tv_food_expiry"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:textSize="13sp"
-        android:textColor="#66736A"
-        android:layout_marginBottom="6dp" />
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
 
-    <TextView
-        android:id="@+id/tv_food_status"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:paddingStart="8dp"
-        android:paddingEnd="8dp"
-        android:paddingTop="4dp"
-        android:paddingBottom="4dp"
-        android:textSize="13sp"
-        android:textStyle="bold"
-        android:textColor="#244B35"
-        android:background="#E4EFE3" />
+            <TextView
+                android:id="@+id/tv_food_name"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="食品名称"
+                android:textSize="17sp"
+                android:textStyle="bold"
+                android:textColor="#244B35" />
+
+            <TextView
+                android:id="@+id/tv_food_category"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="分类：其他"
+                android:textSize="12sp"
+                android:textColor="#66736A" />
+
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/tv_food_quantity"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="剩余 1 个 · 冷藏"
+            android:textSize="14sp"
+            android:textColor="#3A4A40" />
+
+        <TextView
+            android:id="@+id/tv_food_purchase"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:text="购买日期：未填写"
+            android:textSize="13sp"
+            android:textColor="#66736A" />
+
+        <TextView
+            android:id="@+id/tv_food_expiry"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:text="到期日期：未填写"
+            android:textSize="13sp"
+            android:textColor="#66736A" />
+
+        <TextView
+            android:id="@+id/tv_food_status"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:paddingLeft="8dp"
+            android:paddingRight="8dp"
+            android:paddingTop="3dp"
+            android:paddingBottom="3dp"
+            android:text="正常"
+            android:textSize="13sp"
+            android:textStyle="bold"
+            android:textColor="#244B35"
+            android:background="#E4EFE3" />
+
+    </LinearLayout>
 
 </LinearLayout>
