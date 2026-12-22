@@ -4,7 +4,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:padding="20dp"
+    android:padding="16dp"
     android:background="#F5F8F4"
     android:focusableInTouchMode="true">
 
@@ -15,7 +15,7 @@
         android:textSize="25sp"
         android:textStyle="bold"
         android:textColor="#244B35"
-        android:layout_marginBottom="6dp" />
+        android:layout_marginBottom="4dp" />
 
     <TextView
         android:layout_width="match_parent"
@@ -23,7 +23,7 @@
         android:text="管理库存，优先使用临期食品"
         android:textSize="14sp"
         android:textColor="#66736A"
-        android:layout_marginBottom="10dp" />
+        android:layout_marginBottom="8dp" />
 
     <TextView
         android:id="@+id/tv_summary"
@@ -86,27 +86,56 @@
 
     </LinearLayout>
 
-    <EditText
-        android:id="@+id/et_search"
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:minHeight="48dp"
-        android:hint="搜索食品名称"
-        android:inputType="text"
-        android:singleLine="true"
-        android:maxLength="50"
-        android:layout_marginBottom="4dp" />
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
 
-    <Button
-        android:id="@+id/btn_reset_filters"
-        android:layout_width="wrap_content"
+        <EditText
+            android:id="@+id/et_search"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:minHeight="48dp"
+            android:hint="搜索食品名称"
+            android:inputType="text"
+            android:singleLine="true"
+            android:maxLength="50" />
+
+        <Button
+            android:id="@+id/btn_reset_filters"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
+            android:layout_marginStart="6dp"
+            android:text="重置"
+            android:textSize="13sp"
+            android:textColor="#244B35"
+            android:backgroundTint="#E4EFE3" />
+
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_gravity="end"
-        android:minHeight="48dp"
-        android:text="重置筛选"
-        android:textSize="13sp"
-        android:textColor="#244B35"
-        android:backgroundTint="#E4EFE3" />
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
+
+        <TextView
+            android:layout_width="72dp"
+            android:layout_height="wrap_content"
+            android:text="食品分类"
+            android:textSize="13sp"
+            android:textColor="#66736A" />
+
+        <Spinner
+            android:id="@+id/spinner_category_filter"
+            android:layout_width="0dp"
+            android:layout_height="48dp"
+            android:layout_weight="1" />
+
+    </LinearLayout>
 
     <LinearLayout
         android:layout_width="match_parent"
