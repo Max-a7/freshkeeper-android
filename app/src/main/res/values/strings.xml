@@ -1,5 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">CourseDesign</string>
+    <string name="app_name">鲜存助手 FreshKeeper</string>
+
     <string name="inventory_summary">共 %1$d 项 · 临期 %2$d 项 · 已过期 %3$d 项\n当前显示 %4$d 项</string>
 
     <string-array name="storage_filter_options">
@@ -15,5 +17,31 @@
         <item>正常</item>
         <item>临期</item>
         <item>已过期</item>
+        <item>日期异常</item>
+    </string-array>
+
+    <string-array name="food_category_options">
+        <item>其他</item>
+        <item>乳制品</item>
+        <item>肉蛋类</item>
+        <item>蔬菜水果</item>
+        <item>主食</item>
+        <item>零食饮料</item>
+        <item>调味品</item>
+        <item>冷冻食品</item>
+        <item>剩菜剩饭</item>
+    </string-array>
+
+    <string-array name="category_filter_options">
+        <item>全部分类</item>
+        <item>其他</item>
+        <item>乳制品</item>
+        <item>肉蛋类</item>
+        <item>蔬菜水果</item>
+        <item>主食</item>
+        <item>零食饮料</item>
+        <item>调味品</item>
+        <item>冷冻食品</item>
+        <item>剩菜剩饭</item>
     </string-array>
 </resources>

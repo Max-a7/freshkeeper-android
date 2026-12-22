@@ -9,12 +9,50 @@ public class Food {
     private final String storage;
     private final String expiryDate;
 
-    public Food(long id,
-                String name,
-                double quantity,
-                String unit,
-                String storage,
-                String expiryDate) {
+    private final String category;
+    private final String purchaseDate;
+    private final String photoUri;
+
+    /**
+     * 兼容旧代码的构造方法。
+     */
+    public Food(
+            long id,
+            String name,
+            double quantity,
+            String unit,
+            String storage,
+            String expiryDate) {
+
+        this(
+                id,
+                name,
+                quantity,
+                unit,
+                storage,
+                expiryDate,
+                "未分类",
+                "",
+                ""
+        );
+    }
+
+    /**
+     * 包含全部字段的构造方法。
+     *
+     * purchaseDate 为空：尚未填写购买日期。
+     * photoUri 为空：尚未选择图片。
+     */
+    public Food(
+            long id,
+            String name,
+            double quantity,
+            String unit,
+            String storage,
+            String expiryDate,
+            String category,
+            String purchaseDate,
+            String photoUri) {
 
         this.id = id;
         this.name = name;
@@ -22,6 +60,21 @@ public class Food {
         this.unit = unit;
         this.storage = storage;
         this.expiryDate = expiryDate;
+
+        this.category =
+                category == null || category.trim().isEmpty()
+                        ? "未分类"
+                        : category.trim();
+
+        this.purchaseDate =
+                purchaseDate == null
+                        ? ""
+                        : purchaseDate.trim();
+
+        this.photoUri =
+                photoUri == null
+                        ? ""
+                        : photoUri.trim();
     }
 
     public long getId() {
@@ -46,5 +99,17 @@ public class Food {
 
     public String getExpiryDate() {
         return expiryDate;
+    }
+
+    public String getCategory() {
+        return category;
+    }
+
+    public String getPurchaseDate() {
+        return purchaseDate;
+    }
+
+    public String getPhotoUri() {
+        return photoUri;
     }
 }

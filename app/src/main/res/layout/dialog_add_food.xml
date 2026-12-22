@@ -32,6 +32,19 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:text="食品分类"
+            android:textColor="#244B35"
+            android:textSize="14sp" />
+
+        <Spinner
+            android:id="@+id/spinner_food_category"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginBottom="12dp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
             android:text="剩余数量"
             android:textColor="#244B35"
             android:textSize="14sp" />
@@ -86,6 +99,44 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:text="购买日期（可不填写）"
+            android:textColor="#244B35"
+            android:textSize="14sp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:layout_marginBottom="12dp">
+
+            <EditText
+                android:id="@+id/et_purchase_date"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:minHeight="48dp"
+                android:hint="点击选择日期"
+                android:inputType="none"
+                android:focusable="false"
+                android:clickable="true"
+                android:singleLine="true" />
+
+            <Button
+                android:id="@+id/btn_clear_purchase_date"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:text="清空"
+                android:textSize="12sp"
+                android:textColor="#244B35"
+                android:backgroundTint="#E4EFE3" />
+
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
             android:text="到期日期"
             android:textColor="#244B35"
             android:textSize="14sp" />
@@ -99,7 +150,63 @@
             android:inputType="none"
             android:focusable="false"
             android:clickable="true"
-            android:singleLine="true" />
+            android:singleLine="true"
+            android:layout_marginBottom="16dp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="食品图片（可不选择）"
+            android:textColor="#244B35"
+            android:textSize="14sp"
+            android:layout_marginBottom="8dp" />
+
+        <ImageView
+            android:id="@+id/iv_food_preview"
+            android:layout_width="match_parent"
+            android:layout_height="150dp"
+            android:padding="8dp"
+            android:background="#E4EFE3"
+            android:scaleType="centerInside"
+            android:src="@android:drawable/ic_menu_gallery"
+            android:contentDescription="食品图片预览" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:layout_marginTop="8dp">
+
+            <Button
+                android:id="@+id/btn_choose_image"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:minHeight="48dp"
+                android:text="选择图片"
+                android:textColor="#244B35"
+                android:backgroundTint="#E4EFE3" />
+
+            <Button
+                android:id="@+id/btn_clear_image"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginStart="8dp"
+                android:minHeight="48dp"
+                android:text="移除图片"
+                android:textColor="#944E00"
+                android:backgroundTint="#FFF1DB" />
+
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="图片来自系统文件选择器；原图片被删除后会显示占位图。"
+            android:textSize="12sp"
+            android:textColor="#7B877E"
+            android:layout_marginTop="6dp" />
 
     </LinearLayout>
 
