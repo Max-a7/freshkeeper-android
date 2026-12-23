@@ -1081,7 +1081,7 @@ public class MainActivity extends AppCompatActivity {
         try {
             getContentResolver().takePersistableUriPermission(
                     uri,
-                    readFlags
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
             );
         } catch (RuntimeException e) {
             showToast("无法保留此图片的读取权限，请选择其他图片");
